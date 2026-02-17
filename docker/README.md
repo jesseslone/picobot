@@ -35,6 +35,7 @@ docker run -d \
   -e OPENAI_API_KEY="sk-or-v1-YOUR_KEY" \
   -e OPENAI_API_BASE="https://openrouter.ai/api/v1" \
   -e PICOBOT_MODEL="google/gemini-2.5-flash" \
+  -e PICOBOT_REQUEST_TIMEOUT="120" \
   -e TELEGRAM_BOT_TOKEN="123456:ABC..." \
   -e TELEGRAM_ALLOW_FROM="8881234567" \
   -e HOST_UID=$(id -u) \
@@ -60,10 +61,13 @@ docker run -d --name picobot \
 | `OPENAI_API_KEY` | Yes | — | OpenAI-compatible API key (OpenRouter, OpenAI, etc.) |
 | `OPENAI_API_BASE` | No | `https://openrouter.ai/api/v1` | OpenAI-compatible API base URL |
 | `PICOBOT_MODEL` | No | `google/gemini-2.5-flash` | LLM model to use |
+| `PICOBOT_REQUEST_TIMEOUT` | No | `60` | Request timeout in seconds for LLM calls |
 | `TELEGRAM_BOT_TOKEN` | No | — | Telegram bot token from @BotFather |
 | `TELEGRAM_ALLOW_FROM` | No | — | Comma-separated Telegram user IDs |
 | `HOST_UID` | No | picobot user UID | Host UID to map onto container user |
 | `HOST_GID` | No | picobot group GID | Host GID to map onto container user |
+
+Running against a self-hosted or slower API base (Ollama, LM Studio, etc.)? Raise `PICOBOT_REQUEST_TIMEOUT` or use the CLI `--timeout` flag so the agent waits long enough for a response.
 
 ## Data Persistence
 
