@@ -20,6 +20,10 @@ type OpenAIProvider struct {
 }
 
 func NewOpenAIProvider(apiKey, apiBase string) *OpenAIProvider {
+	return NewOpenAIProviderWithTimeout(apiKey, apiBase, 60*time.Second)
+}
+
+func NewOpenAIProviderWithTimeout(apiKey, apiBase string, timeout time.Duration) *OpenAIProvider {
 	if apiBase == "" {
 		apiBase = "https://api.openai.com/v1" // sensible default; can be overridden
 	}
@@ -27,7 +31,7 @@ func NewOpenAIProvider(apiKey, apiBase string) *OpenAIProvider {
 		APIKey:  apiKey,
 		APIBase: strings.TrimRight(apiBase, "/"),
 		Client: &http.Client{
-			Timeout: 60 * time.Second,
+			Timeout: timeout,
 		},
 	}
 }

@@ -125,6 +125,7 @@ docker run --rm -it \
   -e OPENAI_API_KEY="your-key" \
   -e OPENAI_API_BASE="https://openrouter.ai/api/v1" \
   -e PICOBOT_MODEL="google/gemini-2.5-flash" \
+  -e PICOBOT_REQUEST_TIMEOUT="120" \
   -e TELEGRAM_BOT_TOKEN="your-token" \
   -v ./picobot-data:/home/picobot/.picobot \
   louisho5/picobot:latest
@@ -157,8 +158,11 @@ These environment variables configure the Docker container:
 | `OPENAI_API_KEY` | OpenAI-compatible API key (OpenRouter, OpenAI, etc.) | Yes |
 | `OPENAI_API_BASE` | OpenAI-compatible API base URL | No |
 | `PICOBOT_MODEL` | LLM model to use (e.g. `google/gemini-2.5-flash`) | No |
+| `PICOBOT_REQUEST_TIMEOUT` | Request timeout in seconds for LLM calls | No |
 | `TELEGRAM_BOT_TOKEN` | Telegram Bot API token | Yes (for gateway) |
 | `TELEGRAM_ALLOW_FROM` | Comma-separated Telegram user IDs to allow | No |
+
+If you're pointing `OPENAI_API_BASE` at a slow/self-hosted API (e.g., Ollama on a Pi), bump `PICOBOT_REQUEST_TIMEOUT` or pass `--timeout` so requests don't fail early.
 
 ## Extending Picobot
 

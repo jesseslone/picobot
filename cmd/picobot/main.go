@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"reflect"
 	"syscall"
 	"time"
 
@@ -33,6 +34,48 @@ func NewRootCmd() *cobra.Command {
 		Short: "picobot — lightweight clawbot in Go",
 	}
 
+	resolveRequestTimeout := func(cfg config.Config, override int) time.Duration {
+		if override > 0 {
+			return time.Duration(override) * time.Second
+		}
+		if cfg.Agents.Defaults.RequestTimeoutS > 0 {
+			return time.Duration(cfg.Agents.Defaults.RequestTimeoutS) * time.Second
+		}
+		return 60 * time.Second
+	}
+
+	applyEnvCmd := &cobra.Command{
+		Use:    "apply-env",
+		Short:  "Apply environment overrides to config",
+		Hidden: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := config.LoadConfig()
+			if err != nil {
+				return err
+			}
+			if reflect.DeepEqual(cfg, config.Config{}) {
+				cfg = config.DefaultConfig()
+			}
+			updated, changed, err := config.ApplyEnvOverrides(cfg)
+			if err != nil {
+				return err
+			}
+			if !changed {
+				return nil
+			}
+			cfgPath, _, err := config.ResolveDefaultPaths()
+			if err != nil {
+				return err
+			}
+			if err := config.SaveConfig(updated, cfgPath); err != nil {
+				return err
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), "Applied environment overrides to config.")
+			return nil
+		},
+	}
+	rootCmd.AddCommand(applyEnvCmd)
+
 	rootCmd.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print version",
@@ -60,6 +103,7 @@ func NewRootCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			msg, _ := cmd.Flags().GetString("message")
 			modelFlag, _ := cmd.Flags().GetString("model")
+			timeoutFlag, _ := cmd.Flags().GetInt("timeout")
 			if msg == "" {
 				fmt.Println("Specify a message with -m \"your message\"")
 				return
@@ -67,12 +111,8 @@ func NewRootCmd() *cobra.Command {
 
 			hub := chat.NewHub(100)
 			cfg, _ := config.LoadConfig()
-			var provider providers.LLMProvider
-			if cfg.Providers.OpenAI != nil && cfg.Providers.OpenAI.APIKey != "" {
-				provider = providers.NewOpenAIProvider(cfg.Providers.OpenAI.APIKey, cfg.Providers.OpenAI.APIBase)
-			} else {
-				provider = providers.NewStubProvider()
-			}
+			reqTimeout := resolveRequestTimeout(cfg, timeoutFlag)
+			provider := providers.NewProviderFromConfigWithTimeout(cfg, reqTimeout)
 
 			// choose model: flag > config default > provider default
 			model := modelFlag
@@ -89,7 +129,7 @@ func NewRootCmd() *cobra.Command {
 			}
 			ag := agent.NewAgentLoop(hub, provider, model, maxIter, cfg.Agents.Defaults.Workspace, nil)
 
-			resp, err := ag.ProcessDirect(msg, 60*time.Second)
+			resp, err := ag.ProcessDirect(msg, reqTimeout)
 			if err != nil {
 				fmt.Fprintln(cmd.ErrOrStderr(), "error:", err)
 				return
@@ -99,6 +139,7 @@ func NewRootCmd() *cobra.Command {
 	}
 	agentCmd.Flags().StringP("message", "m", "", "Message to send to the agent")
 	agentCmd.Flags().StringP("model", "M", "", "Model to use (overrides config/provider default)")
+	agentCmd.Flags().Int("timeout", 0, "Request timeout in seconds (overrides config)")
 	rootCmd.AddCommand(agentCmd)
 
 	gatewayCmd := &cobra.Command{
@@ -107,7 +148,9 @@ func NewRootCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			hub := chat.NewHub(200)
 			cfg, _ := config.LoadConfig()
-			provider := providers.NewProviderFromConfig(cfg)
+			timeoutFlag, _ := cmd.Flags().GetInt("timeout")
+			reqTimeout := resolveRequestTimeout(cfg, timeoutFlag)
+			provider := providers.NewProviderFromConfigWithTimeout(cfg, reqTimeout)
 
 			// choose model: flag > config > provider default
 			modelFlag, _ := cmd.Flags().GetString("model")
@@ -167,6 +210,7 @@ func NewRootCmd() *cobra.Command {
 		},
 	}
 	gatewayCmd.Flags().StringP("model", "M", "", "Model to use (overrides config/provider default)")
+	gatewayCmd.Flags().Int("timeout", 0, "Request timeout in seconds (overrides config)")
 	rootCmd.AddCommand(gatewayCmd)
 
 	// memory subcommands: read, append, write, recent
@@ -355,7 +399,7 @@ func NewRootCmd() *cobra.Command {
 					items = append(items, memory.MemoryItem{Kind: "long", Text: line})
 				}
 			}
-			provider := providers.NewProviderFromConfig(cfg)
+			provider := providers.NewProviderFromConfigWithTimeout(cfg, resolveRequestTimeout(cfg, 0))
 			var logger *log.Logger
 			if verbose {
 				logger = log.New(cmd.OutOrStdout(), "ranker: ", 0)

@@ -39,6 +39,7 @@ docker run -d --name picobot \
   -e OPENAI_API_KEY="your-key" \
   -e OPENAI_API_BASE="https://openrouter.ai/api/v1" \
   -e PICOBOT_MODEL="google/gemini-2.5-flash" \
+  -e PICOBOT_REQUEST_TIMEOUT="120" \
   -e TELEGRAM_BOT_TOKEN="your-telegram-token" \
   -v ./picobot-data:/home/picobot/.picobot \
   --restart unless-stopped \
@@ -61,6 +62,7 @@ services:
       - OPENAI_API_KEY=your-key
       - OPENAI_API_BASE=https://openrouter.ai/api/v1
       - PICOBOT_MODEL=google/gemini-2.5-flash
+      - PICOBOT_REQUEST_TIMEOUT=120
       - TELEGRAM_BOT_TOKEN=your-telegram-token
       - TELEGRAM_ALLOW_FROM=your-user-id
     volumes:
@@ -72,6 +74,8 @@ Then run:
 ```sh
 docker compose up -d
 ```
+
+> Slow or self-hosted API? Increase `PICOBOT_REQUEST_TIMEOUT` (or `--timeout`/`agents.defaults.requestTimeoutS`) so Picobot waits long enough for Ollama or other local models to answer.
 
 ### From Source
 
@@ -161,7 +165,9 @@ Picobot uses a single JSON config at `~/.picobot/config.json`:
       "model": "google/gemini-2.5-flash",
       "maxTokens": 8192,
       "temperature": 0.7,
-      "maxToolIterations": 200
+      "maxToolIterations": 200,
+      "heartbeatIntervalS": 60,
+      "requestTimeoutS": 60
     }
   },
   "providers": {
@@ -182,6 +188,8 @@ Picobot uses a single JSON config at `~/.picobot/config.json`:
 
 Supports any **OpenAI-compatible API** (OpenAI, OpenRouter, Ollama, etc.). See [CONFIG.md](CONFIG.md) for more details.
 
+Tip: bump `agents.defaults.requestTimeoutS` (or pass `--timeout` / set `PICOBOT_REQUEST_TIMEOUT`) when you're proxying to a slow local model so Picobot doesn't abort early.
+
 ## CLI Reference
 
 ```
@@ -189,6 +197,7 @@ picobot version                        # print version
 picobot onboard                        # create config + workspace
 picobot agent -m "..."                 # one-shot query
 picobot agent -M model -m "..."        # query with specific model
+picobot agent --timeout 180 -m "..."   # override timeout for a slow local model
 picobot gateway                        # start long-running agent
 picobot memory read today|long         # read memory
 picobot memory append today|long -c "" # append to memory
@@ -210,6 +219,8 @@ GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o picobot ./cmd/picobot
 ```
 
 Works on any Linux with 256MB RAM. No runtime dependencies. Just copy the binary and run.
+
+If your hardware or local model takes longer to answer, increase `requestTimeoutS` (config), export `PICOBOT_REQUEST_TIMEOUT`, or use the `--timeout` flag when running `picobot agent`/`gateway`.
 
 ## Tech Stack
 

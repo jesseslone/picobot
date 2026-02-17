@@ -52,7 +52,8 @@ Also set your preferred model (e.g., `google/gemini-2.5-flash` for OpenRouter, `
 {
   "agents": {
     "defaults": {
-      "model": "google/gemini-2.5-flash"
+      "model": "google/gemini-2.5-flash",
+      "requestTimeoutS": 120
     }
   },
   "providers": {
@@ -63,6 +64,8 @@ Also set your preferred model (e.g., `google/gemini-2.5-flash` for OpenRouter, `
   }
 }
 ```
+
+Planning to hit a slower/self-hosted API base (Ollama, LM Studio, etc.)? Increase `requestTimeoutS` (or export `PICOBOT_REQUEST_TIMEOUT` / use `--timeout`) so Picobot doesn’t bail out before the model replies.
 
 ## Step 4: Customize Your Profile
 
